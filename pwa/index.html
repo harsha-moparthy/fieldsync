@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!--
+  The capture app. Installable, works with the network off, and shows the operator
+  the two numbers that matter in the field: unsynced edits, and open conflicts.
+
+  Deliberately dependency-free — no framework, no build step, no bundler. A field
+  app that needs a toolchain to reason about is a field app nobody can debug on a
+  tailgate, and the whole point here is that the offline path is simple enough to
+  audit by reading it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12232e">
+<title>fieldsync — bridge inspection</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  :root {
+    --bg: #0f1b22; --panel: #16262f; --line: #24404e; --ink: #e8f1f5;
+    --dim: #8fa9b6; --accent: #4db6ac; --warn: #f2b34b; --bad: #e2685f;
+    --ok: #7bc47f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+    padding-bottom: 4rem;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10; background: var(--panel);
+    border-bottom: 1px solid var(--line); padding: .7rem 1rem;
+    display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+  }
+  h1 { font-size: 1rem; margin: 0; letter-spacing: .02em; }
+  h1 small { color: var(--dim); font-weight: 400; }
+  .pills { display: flex; gap: .5rem; margin-left: auto; flex-wrap: wrap; }
+  .pill {
+    font-size: .8rem; padding: .2rem .6rem; border-radius: 999px;
+    border: 1px solid var(--line); background: #0d181e; white-space: nowrap;
+  }
+  .pill b { color: var(--accent); }
+  .pill.warn { border-color: var(--warn); } .pill.warn b { color: var(--warn); }
+  .pill.bad  { border-color: var(--bad); }  .pill.bad b  { color: var(--bad); }
+  .pill.off  { border-color: var(--bad); color: var(--bad); }
+  main { max-width: 46rem; margin: 0 auto; padding: 1rem; }
+  section {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 1rem; margin-bottom: 1rem;
+  }
+  section > h2 {
+    font-size: .78rem; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--dim); margin: 0 0 .8rem;
+  }
+  label { display: block; margin-bottom: .9rem; }
+  .lbl { display: flex; align-items: baseline; gap: .5rem; margin-bottom: .25rem; }
+  .lbl span { font-weight: 600; }
+  .policy {
+    font-size: .68rem; color: var(--dim); border: 1px solid var(--line);
+    border-radius: 4px; padding: 0 .35rem; cursor: help;
+  }
+  input, select, textarea, button {
+    font: inherit; width: 100%; padding: .5rem .6rem; border-radius: 7px;
+    border: 1px solid var(--line); background: #0d181e; color: var(--ink);
+  }
+  textarea { min-height: 3.2rem; resize: vertical; }
+  button {
+    cursor: pointer; background: var(--accent); color: #06232a; border: none;
+    font-weight: 650;
+  }
+  button.ghost { background: #0d181e; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: .6rem; }
+  .row > * { flex: 1; }
+  ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+  li { margin-bottom: .3rem; }
+  li .who { color: var(--dim); font-size: .8rem; }
+  .tags { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .4rem; }
+  .tag {
+    font-size: .82rem; padding: .18rem .5rem; border-radius: 999px;
+    border: 1px solid var(--accent); color: var(--accent); cursor: pointer;
+    background: transparent;  width: auto;
+  }
+  .tag.on { background: var(--accent); color: #06232a; }
+  .conflict {
+    border: 1px solid var(--warn); border-radius: 8px; padding: .7rem;
+    margin-bottom: .7rem; background: #1d1c12;
+  }
+  .conflict h3 { margin: 0 0 .2rem; font-size: .95rem; color: var(--warn); }
+  .conflict p { margin: 0 0 .5rem; color: var(--dim); font-size: .85rem; }
+  .cand { display: flex; gap: .5rem; align-items: center; margin-bottom: .35rem; }
+  .cand button { width: auto; padding: .2rem .7rem; font-size: .85rem; }
+  pre {
+    margin: 0; font-size: .78rem; color: var(--dim); white-space: pre-wrap;
+    max-height: 11rem; overflow: auto;
+  }
+  .log div { font-family: ui-monospace, monospace; font-size: .75rem; }
+  .log .err { color: var(--bad); }
+  .log .ok { color: var(--ok); }
+</style>
+</head>
+<body>
+<header>
+  <h1>fieldsync <small id="rec">BR-1042</small></h1>
+  <div class="pills">
+    <span class="pill" id="p-net">link <b>—</b></span>
+    <span class="pill" id="p-pending">unsynced <b>0</b></span>
+    <span class="pill" id="p-conf">conflicts <b>0</b></span>
+    <span class="pill" id="p-dev">device <b>—</b></span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Connectivity</h2>
+    <p style="margin:0 0 .7rem;color:var(--dim);font-size:.86rem">
+      Turn the link off and keep working. Edits queue locally in IndexedDB and go out
+      when you turn it back on — nothing is lost, and nothing is sent twice.
+    </p>
+    <div class="row">
+      <button class="ghost" id="toggle-net">go offline</button>
+      <button id="sync-now">sync now</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Inspection <span id="schema-v" style="text-transform:none"></span></h2>
+    <div id="form"></div>
+  </section>
+
+  <section id="conflicts-panel" hidden>
+    <h2>Needs a human</h2>
+    <div id="conflicts"></div>
+  </section>
+
+  <section>
+    <h2>Merged state</h2>
+    <pre id="state">—</pre>
+  </section>
+
+  <section>
+    <h2>Sync log</h2>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

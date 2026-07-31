@@ -1,0 +1,232 @@
+name: sync-gate
+
+# The whole system runs in CI with no secrets, no network beyond localhost, and no
+# services. SQLite is the only datastore; the parity check needs Node and the browser
+# suite needs Chromium. Seven things gate a merge, and each exists because passing
+# without it would be meaningless:
+#
+#   1. the property suite over random offline-edit schedules must find zero data loss
+#   2. the arm comparison must show the oplog arm at zero AND every control arm still
+#      failing — a table where nothing fails proves nothing about the winner
+#   3. every interruption point of an upload must resume to a byte-exact file, and the
+#      two negative controls must still be prevented
+#   4. the schema-migration study must pass, including its no-migration negative control
+#   5. the reconnection storm must converge within its bound with zero loss
+#   6. the mutation check must catch every deliberately-broken guarantee — a suite that
+#      cannot fail is not evidence
+#   7. the PWA must work in a real browser with the network genuinely down — three real
+#      bugs lived there while every API-level test passed
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      # Node is only needed for the PWA parity check. It is installed explicitly rather
+      # than assumed, because that test SKIPS when node is missing — and a skip on a
+      # runner that happened not to have it would silently drop the one check standing
+      # between the JS and Python halves of the protocol.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: uv sync --extra dev --extra browser
+
+      - name: Install Chromium for the browser suite
+        run: uv run playwright install --with-deps chromium
+
+      - name: Lint
+        run: uv run ruff check src tests properties bench scripts
+
+      - name: The PWA parity check must RUN, not skip
+        run: |
+          # A skipped parity test is invisible in a green summary, and it is the only
+          # thing that catches the JS and Python op-id hashes drifting apart. Assert it
+          # actually ran.
+          uv run pytest tests/test_pwa_parity.py -v --no-header -rs > /tmp/parity.txt 2>&1
+          cat /tmp/parity.txt
+          if grep -q "SKIPPED" /tmp/parity.txt; then
+            echo "::error::the PWA parity test skipped — node is missing from the runner"
+            exit 1
+          fi
+          grep -q "5 passed" /tmp/parity.txt || {
+            echo "::error::expected 5 parity assertions to pass"
+            exit 1
+          }
+
+      - name: Tests and property suite
+        run: uv run pytest tests properties
+
+      # Run separately and assert it did NOT skip. Three real bugs lived in the browser
+      # path while every API-level test passed — a resolution that never reached the
+      # devices, a resolver that never received its own resolution, and an app that
+      # rendered a blank page on a genuine offline reload. A silently-skipped browser
+      # suite would let all three back in.
+      - name: Browser suite must RUN, not skip
+        run: |
+          uv run pytest tests/test_pwa_browser.py -v --no-header -rs > /tmp/browser.txt 2>&1
+          cat /tmp/browser.txt
+          if grep -qE "SKIPPED|no tests ran" /tmp/browser.txt; then
+            echo "::error::the browser suite skipped — Chromium or the browser extra is missing"
+            exit 1
+          fi
+          grep -qE "7 passed" /tmp/browser.txt || {
+            echo "::error::expected 7 browser assertions to pass"
+            exit 1
+          }
+
+      - name: Arm comparison — 200 random schedules through four merge designs
+        run: uv run fieldsync arms --schedules 200 --write
+
+      - name: Gate — the oplog arm loses nothing AND the controls still fail
+        run: |
+          uv run python - <<'PY'
+          import json, pathlib, sys
+          r = json.loads(pathlib.Path("results/arm_comparison.json").read_text())
+          t = r["totals"]
+          print(f"{r['ops_created']} ops created, {r['ops_stored']} durable, "
+                f"{r['ops_unsynced_at_end']} unsynced")
+          for arm, o in t.items():
+              print(f"  {arm:32s} {o}")
+          fail = []
+          for oracle, n in t["oplog"].items():
+              if n:
+                  fail.append(f"the oplog arm failed {oracle} {n} times")
+          if r["ops_stored"] != r["ops_created"]:
+              fail.append(
+                  f"{r['ops_created'] - r['ops_stored']} ops vanished between device and server"
+              )
+          if r["ops_unsynced_at_end"]:
+              fail.append(f"{r['ops_unsynced_at_end']} ops stranded in outboxes")
+          if r["schedules_not_converged"]:
+              fail.append(f"schedules that did not converge: {r['schedules_not_converged']}")
+          # The positive control. If a naive arm stops failing, the comparison has gone
+          # blind and that is a CI failure, not a tie.
+          if not r["expectations_held"]["ok"]:
+              fail.extend(r["expectations_held"]["problems"])
+          if not r["conflicts_surfaced"]:
+              fail.append("no conflicts were surfaced at all — the generator is not "
+                          "producing concurrent edits, so nothing was tested")
+          if fail:
+              sys.exit("GATE FAILED: " + "; ".join(fail))
+          print("gate passed")
+          PY
+
+      - name: Interrupted uploads — every boundary, both failure modes
+        run: uv run fieldsync upload-study --write
+
+      - name: Gate — uploads recover and the negative controls are still prevented
+        run: |
+          uv run python - <<'PY'
+          import json, pathlib, sys
+          u = json.loads(pathlib.Path("results/uploads.json").read_text())
+          print(f"{u['interruption_points']} interruption points, "
+                f"all_recovered={u['all_recovered']}, wasted={u['max_wasted_chunks']}")
+          fail = []
+          if not u["all_recovered"]:
+              fail.append("an interrupted upload did not resume to a byte-exact file")
+          if u["failures"]:
+              fail.append(f"{len(u['failures'])} upload case(s) failed")
+          # Both modes must be exercised. A study that only ever drops the link BEFORE
+          # sending never tests the ambiguity that server-owned progress resolves.
+          for mode in ("before_send", "lost_ack"):
+              if u["by_mode"][mode]["cases"] == 0:
+                  fail.append(f"the {mode} failure mode was not exercised")
+          if not u["negative_control_trust_local"]["correctly_prevented"]:
+              fail.append("a client trusting its own progress produced a good file — "
+                          "the study is not testing resumption")
+          if not u["negative_control_corrupt_chunk"]["correctly_prevented"]:
+              fail.append("a corrupt chunk was accepted")
+          if fail:
+              sys.exit("GATE FAILED: " + "; ".join(fail))
+          print("gate passed")
+          PY
+
+      - name: Schema migration — three app versions into one backend
+        run: uv run fieldsync migration-study --write
+
+      - name: Gate — migration loses nothing and its negative control still differs
+        run: |
+          uv run python - <<'PY'
+          import json, pathlib, sys
+          m = json.loads(pathlib.Path("results/migration.json").read_text())
+          print(f"ops in log {m['ops_in_log']}, deferred {m['ops_deferred']}")
+          fail = list(m["lost"])
+          if not m["negative_control"]["control_is_wrong"]:
+              fail.append("folding without migration gave the SAME answer, so this "
+                          "study asserts a tautology")
+          for k, v in m["checks"].items():
+              if v is False:
+                  fail.append(f"check failed: {k}")
+          if fail:
+              sys.exit("GATE FAILED: " + "; ".join(fail))
+          print("gate passed")
+          PY
+
+      - name: Reconnection storm — 20 devices at once
+        run: uv run fieldsync storm --devices 20 --edits 15 --bound-s 60 --write
+
+      - name: Gate — the storm converged with zero loss
+        run: |
+          uv run python - <<'PY'
+          import json, pathlib, sys
+          s = json.loads(pathlib.Path("results/storm.json").read_text())
+          print(f"converged in {s['wall_s']}s (bound {s['bound_s']}s), "
+                f"{s['ops_stored']}/{s['ops_created']} ops durable")
+          fail = []
+          # Timing is generous on a shared runner: the point is the bound, not the
+          # figure. Correctness is NOT generous — a storm that finishes fast by
+          # dropping ops is the fastest possible result.
+          if not s["within_bound"]:
+              fail.append(f"convergence took {s['wall_s']}s, over the {s['bound_s']}s bound")
+          if not s["no_loss"]:
+              fail.append(f"only {s['ops_stored']} of {s['ops_created']} ops are durable")
+          if not s["converged"]:
+              fail.append(f"devices diverged from the server: {s['devices_diverged']}")
+          if s["devices_not_drained"]:
+              fail.append(f"devices failed to drain: {s['devices_not_drained']}")
+          if fail:
+              sys.exit("GATE FAILED: " + "; ".join(fail))
+          print("gate passed")
+          PY
+
+      - name: Mutation check — the suite must be able to fail
+        run: uv run python scripts/mutation_check.py
+
+      - name: Gate — every mutant caught
+        run: |
+          uv run python - <<'PY'
+          import pathlib, sys
+          doc = pathlib.Path("results/mutation_check.md").read_text()
+          if "**NO — GAP**" in doc or "**ERROR**" in doc:
+              print(doc)
+              sys.exit("a guarantee can be removed without any test noticing, "
+                       "or a mutation failed to apply")
+          print("every mutant caught")
+          PY
+
+      - name: The committed results match a fresh run
+        run: |
+          # The markdown in results/ is the evidence a reader sees. If it drifts from
+          # what the code produces, the README is quoting numbers that no longer exist.
+          # Timings are excluded: wall-clock on a shared runner is not reproducible, so
+          # storm.md is regenerated above and gated on its bound rather than diffed.
+          git diff --exit-code -- results/arm_comparison.md results/uploads.md \
+            results/migration.md results/mutation_check.md || {
+            echo "::error::committed results differ from a fresh run — regenerate with 'uv run fieldsync report'"
+            exit 1
+          }

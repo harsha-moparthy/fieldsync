@@ -1,0 +1,80 @@
+{
+  "ops_created_by_devices": 11,
+  "ops_uninterpretable_added": 2,
+  "ops_in_log": 13,
+  "ops_deferred": 2,
+  "app_versions": [
+    1,
+    2,
+    3
+  ],
+  "server_version": 3,
+  "sync_results": {
+    "v1": {
+      "accepted": 4,
+      "deferred": [],
+      "pending_after": 0
+    },
+    "v2": {
+      "accepted": 4,
+      "deferred": [],
+      "pending_after": 0
+    },
+    "v3": {
+      "accepted": 3,
+      "deferred": [],
+      "pending_after": 0
+    }
+  },
+  "merged": {
+    "severity": 5,
+    "notes_entries": 3,
+    "notes_texts": [
+      "1998 survey: pier 3 scour noted",
+      "2019: scour partially backfilled",
+      "2026: scour reopened after storm"
+    ],
+    "gps": {
+      "accuracy_m": 4.0,
+      "lat": 37.5001,
+      "lon": -122.1002
+    },
+    "defect_tags": [
+      "scour"
+    ]
+  },
+  "checks": {
+    "v1_remark_survived_rename": true,
+    "severity_rescaled_correctly": true,
+    "unknown_accuracy_loses_to_measured": true,
+    "future_op_stored": true,
+    "future_op_deferred_not_rejected": true,
+    "future_op_excluded_from_projection": true,
+    "unknown_field_deferred": true,
+    "unknown_field_reason": "unknown-field: \"unknown field 'thermal_delta_c' in schema v3\"",
+    "v1_client_holds_all_ops": true,
+    "v1_client_hides_unknown_fields": true,
+    "v1_client_still_forwards_them": true,
+    "v1_client_sees_own_scale": true,
+    "v1_client_severity": 3,
+    "v1_client_ignores_newer_severity_ops": true
+  },
+  "negative_control": {
+    "no_migration_severity": 3,
+    "migrated_severity": 5,
+    "control_is_wrong": true
+  },
+  "reproject": {
+    "examined": 2,
+    "recovered": 0
+  },
+  "stats_before_reproject": {
+    "ops_total": 13,
+    "ops_projected": 11,
+    "ops_deferred": 2,
+    "records": 1,
+    "uploads": 0,
+    "uploads_complete": 0
+  },
+  "lost": []
+}

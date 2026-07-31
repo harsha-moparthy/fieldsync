@@ -1,0 +1,60 @@
+[project]
+name = "fieldsync"
+version = "0.1.0"
+description = "Offline-first field data capture with sync: per-field merge policies over a causal oplog, resumable media upload, schema-version negotiation, and a reconnection-storm harness"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "httpx>=0.27",
+    "typer>=0.15",
+    "rich>=13.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-timeout>=2.3",
+    "hypothesis>=6.100",
+    "ruff>=0.8",
+]
+# The browser end-to-end test drives the real PWA in Chromium. Optional: every
+# reported number except the browser demo is produced without it.
+browser = [
+    "playwright>=1.48",
+]
+
+[project.scripts]
+fieldsync = "fieldsync.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fieldsync"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "properties"]
+timeout = 600
+addopts = "-q"
+# The repo root is on the path so tests import the same `bench` and `properties`
+# modules the reported numbers come from, rather than reimplementing them.
+pythonpath = ["src", "."]
+markers = [
+    "browser: drives the real PWA in Chromium (needs the `browser` extra)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# In the storm and upload harnesses, `with connect(...)` wrapping a
+# `with pytest.raises(...)` reads better than one combined statement.
+"tests/*" = ["SIM117"]
+"properties/*" = ["SIM117"]

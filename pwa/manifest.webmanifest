@@ -1,0 +1,19 @@
+{
+  "name": "fieldsync — bridge inspection capture",
+  "short_name": "fieldsync",
+  "description": "Offline-first field data capture. Works with no connectivity; syncs when it returns.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1b22",
+  "theme_color": "#12232e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='28' fill='%2312232e'/%3E%3Cpath d='M40 128h112M60 128V78M96 128V58M132 128V88' stroke='%234db6ac' stroke-width='11' stroke-linecap='round' fill='none'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

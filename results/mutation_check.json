@@ -1,0 +1,363 @@
+[
+  {
+    "n": 1,
+    "name": "hlc_drops_causality",
+    "describes": "HLC.observe stops folding in the remote timestamp, so causality is lost",
+    "status": "yes",
+    "caught_by": [
+      "test_a_resolution_outranks_a_candidate_from_a_fast_clock",
+      "test_lww_correction_beats_a_fast_clock",
+      "test_no_correction_is_ever_reverted",
+      "test_observe_is_monotonic_across_many_remotes"
+    ],
+    "expected": [
+      "test_observe_makes_the_next_stamp_beat_the_observed_one"
+    ],
+    "expected_hit": [
+      "test_observe_makes_the_next_stamp_beat_the_observed_one"
+    ]
+  },
+  {
+    "n": 2,
+    "name": "hlc_pad_width",
+    "describes": "HLC.encode uses a narrower physical field, so string order stops matching tuple order",
+    "status": "yes",
+    "caught_by": [
+      "test_encoded_order_matches_tuple_order",
+      "test_hlc_encoding_matches"
+    ],
+    "expected": [
+      "test_encoded_order_matches_tuple_order"
+    ],
+    "expected_hit": [
+      "test_encoded_order_matches_tuple_order"
+    ]
+  },
+  {
+    "n": 3,
+    "name": "op_id_ignores_value",
+    "describes": "op ids stop covering the value, so two different edits collide as one op",
+    "status": "yes",
+    "caught_by": [
+      "test_an_op_with_a_forged_id_is_refused",
+      "test_op_ids_match_between_python_and_the_pwa",
+      "test_two_edits_differing_only_in_value_are_distinct_ops"
+    ],
+    "expected": [
+      "test_two_edits_differing_only_in_value_are_distinct_ops",
+      "test_op_ids_match_between_python_and_the_pwa"
+    ],
+    "expected_hit": [
+      "test_op_ids_match_between_python_and_the_pwa",
+      "test_two_edits_differing_only_in_value_are_distinct_ops"
+    ]
+  },
+  {
+    "n": 4,
+    "name": "canonical_json_unsorted",
+    "describes": "canonical JSON stops sorting keys, so one GPS reading hashes two ways",
+    "status": "yes",
+    "caught_by": [
+      "test_canonical_json_matches",
+      "test_no_op_is_ever_lost",
+      "test_op_ids_match_between_python_and_the_pwa"
+    ],
+    "expected": [
+      "test_canonical_json_matches"
+    ],
+    "expected_hit": [
+      "test_canonical_json_matches"
+    ]
+  },
+  {
+    "n": 5,
+    "name": "validate_before_store",
+    "describes": "the server rejects an op it cannot interpret instead of deferring it",
+    "status": "yes",
+    "caught_by": [
+      "test_a_future_schema_op_is_a_200_and_deferred",
+      "test_an_op_is_durable_before_it_is_interpreted",
+      "test_an_out_of_range_severity_is_left_alone_not_guessed",
+      "test_reproject_recovers_deferred_ops_after_the_field_is_added"
+    ],
+    "expected": [
+      "test_an_op_is_durable_before_it_is_interpreted"
+    ],
+    "expected_hit": [
+      "test_an_op_is_durable_before_it_is_interpreted"
+    ]
+  },
+  {
+    "n": 6,
+    "name": "projection_skips_migration",
+    "describes": "projection folds raw ops, so a legacy severity=3 reads as moderate not critical",
+    "status": "yes",
+    "caught_by": [
+      "test_a_v1_device_captures_using_its_own_field_names",
+      "test_a_v1_device_reads_its_own_severity_on_its_own_scale",
+      "test_migration_preserves_op_identity",
+      "test_the_log_is_verbatim_but_the_projection_is_migrated"
+    ],
+    "expected": [
+      "test_the_log_is_verbatim_but_the_projection_is_migrated"
+    ],
+    "expected_hit": [
+      "test_the_log_is_verbatim_but_the_projection_is_migrated"
+    ]
+  },
+  {
+    "n": 7,
+    "name": "severity_rescale_identity",
+    "describes": "the v2->v3 severity migration becomes the identity, downgrading critical defects",
+    "status": "yes",
+    "caught_by": [
+      "test_a_v1_device_reads_its_own_severity_on_its_own_scale",
+      "test_a_v1_severity_migrates_through_both_hops",
+      "test_migration_preserves_op_identity",
+      "test_severity_rescale_is_not_the_identity"
+    ],
+    "expected": [
+      "test_severity_rescale_is_not_the_identity"
+    ],
+    "expected_hit": [
+      "test_severity_rescale_is_not_the_identity"
+    ]
+  },
+  {
+    "n": 8,
+    "name": "max_wins_becomes_a_ratchet",
+    "describes": "max_wins takes the max over ALL ops, so a grade can never be corrected downward",
+    "status": "yes",
+    "caught_by": [
+      "test_max_wins_honours_a_sequential_downgrade",
+      "test_no_correction_is_ever_reverted"
+    ],
+    "expected": [
+      "test_max_wins_honours_a_sequential_downgrade"
+    ],
+    "expected_hit": [
+      "test_max_wins_honours_a_sequential_downgrade"
+    ]
+  },
+  {
+    "n": 9,
+    "name": "or_set_removes_by_value",
+    "describes": "OR-Set removal keys on values, so a concurrent re-add of a tag is cancelled",
+    "status": "yes",
+    "caught_by": [
+      "test_or_set_concurrent_readd_survives_a_removal"
+    ],
+    "expected": [
+      "test_or_set_concurrent_readd_survives_a_removal"
+    ],
+    "expected_hit": [
+      "test_or_set_concurrent_readd_survives_a_removal"
+    ]
+  },
+  {
+    "n": 10,
+    "name": "manual_review_picks_a_winner",
+    "describes": "manual_review resolves silently by clock instead of flagging a disagreement",
+    "status": "yes",
+    "caught_by": [
+      "test_a_resolution_outranks_a_candidate_from_a_fast_clock",
+      "test_a_resolution_reaches_the_devices",
+      "test_a_resolution_reopens_when_a_new_candidate_arrives",
+      "test_concurrent_verdicts_are_held_not_resolved"
+    ],
+    "expected": [
+      "test_concurrent_verdicts_are_held_not_resolved",
+      "test_every_disagreement_reaches_a_human"
+    ],
+    "expected_hit": [
+      "test_concurrent_verdicts_are_held_not_resolved"
+    ]
+  },
+  {
+    "n": 11,
+    "name": "best_accuracy_treats_unknown_as_perfect",
+    "describes": "an unknown GPS accuracy sorts as 0, so a legacy fix beats every measured one",
+    "status": "yes",
+    "caught_by": [
+      "test_unknown_gps_accuracy_is_treated_as_worst_case"
+    ],
+    "expected": [
+      "test_unknown_gps_accuracy_is_treated_as_worst_case"
+    ],
+    "expected_hit": [
+      "test_unknown_gps_accuracy_is_treated_as_worst_case"
+    ]
+  },
+  {
+    "n": 12,
+    "name": "append_dedupes_by_text",
+    "describes": "notes dedupe on text, so two inspectors writing the same words lose one entry",
+    "status": "yes",
+    "caught_by": [
+      "test_append_keeps_every_note_including_identical_text",
+      "test_no_content_loss_on_accumulating_fields"
+    ],
+    "expected": [
+      "test_append_keeps_every_note_including_identical_text"
+    ],
+    "expected_hit": [
+      "test_append_keeps_every_note_including_identical_text"
+    ]
+  },
+  {
+    "n": 13,
+    "name": "ack_clears_whole_outbox",
+    "describes": "the device clears its whole outbox on any response, losing unacked edits",
+    "status": "yes",
+    "caught_by": [
+      "test_ack_only_clears_the_ids_the_server_named",
+      "test_sync_until_drained_reports_progress"
+    ],
+    "expected": [
+      "test_ack_only_clears_the_ids_the_server_named"
+    ],
+    "expected_hit": [
+      "test_ack_only_clears_the_ids_the_server_named"
+    ]
+  },
+  {
+    "n": 14,
+    "name": "client_prunes_unknown_fields",
+    "describes": "an old client deletes ops naming fields it does not know \u2014 the app-update disaster",
+    "status": "yes",
+    "caught_by": [
+      "test_an_old_client_shows_a_partial_record_but_keeps_every_op",
+      "test_an_old_client_still_forwards_ops_it_cannot_read"
+    ],
+    "expected": [
+      "test_an_old_client_still_forwards_ops_it_cannot_read"
+    ],
+    "expected_hit": [
+      "test_an_old_client_still_forwards_ops_it_cannot_read"
+    ]
+  },
+  {
+    "n": 15,
+    "name": "resume_trusts_local_progress",
+    "describes": "an upload resumes from the client's own index instead of the server's bitmap",
+    "status": "yes",
+    "caught_by": [
+      "test_an_upload_survives_an_interruption_over_http"
+    ],
+    "expected": [
+      "test_an_upload_survives_an_interruption_over_http"
+    ],
+    "expected_hit": [
+      "test_an_upload_survives_an_interruption_over_http"
+    ]
+  },
+  {
+    "n": 16,
+    "name": "chunk_bitmap_ignores_length",
+    "describes": "a short chunk is accepted, so an interrupted upload yields a right-length hole",
+    "status": "yes",
+    "caught_by": [
+      "test_a_wrong_length_chunk_is_refused_by_index"
+    ],
+    "expected": [
+      "test_a_wrong_length_chunk_is_refused_by_index"
+    ],
+    "expected_hit": [
+      "test_a_wrong_length_chunk_is_refused_by_index"
+    ]
+  },
+  {
+    "n": 17,
+    "name": "finalise_skips_the_digest",
+    "describes": "an upload completes without verifying the whole-file digest",
+    "status": "yes",
+    "caught_by": [
+      "test_finalise_refuses_a_whole_file_digest_mismatch"
+    ],
+    "expected": [
+      "test_finalise_refuses_a_whole_file_digest_mismatch"
+    ],
+    "expected_hit": [
+      "test_finalise_refuses_a_whole_file_digest_mismatch"
+    ]
+  },
+  {
+    "n": 18,
+    "name": "more_ignores_device_filter",
+    "describes": "`more` counts the whole log, so a device asks for pages it will never be sent",
+    "status": "yes",
+    "caught_by": [
+      "test_more_is_computed_under_the_device_filter"
+    ],
+    "expected": [
+      "test_more_is_computed_under_the_device_filter"
+    ],
+    "expected_hit": [
+      "test_more_is_computed_under_the_device_filter"
+    ]
+  },
+  {
+    "n": 19,
+    "name": "cursor_stalls_on_an_empty_page",
+    "describes": "the cursor does not advance past a device's own ops, so every pull rescans them",
+    "status": "yes",
+    "caught_by": [
+      "test_the_cursor_advances_past_the_devices_own_ops"
+    ],
+    "expected": [
+      "test_the_cursor_advances_past_the_devices_own_ops"
+    ],
+    "expected_hit": [
+      "test_the_cursor_advances_past_the_devices_own_ops"
+    ]
+  },
+  {
+    "n": 20,
+    "name": "resolution_supersedes_only_its_winner",
+    "describes": "a resolution cites only the op it chose, so it re-raises the conflict it settled",
+    "status": "yes",
+    "caught_by": [
+      "test_a_resolution_outranks_a_candidate_from_a_fast_clock",
+      "test_a_resolution_reaches_the_devices",
+      "test_a_resolution_reopens_when_a_new_candidate_arrives",
+      "test_conflicts_are_served_and_resolvable"
+    ],
+    "expected": [
+      "test_a_resolution_reopens_when_a_new_candidate_arrives"
+    ],
+    "expected_hit": [
+      "test_a_resolution_reopens_when_a_new_candidate_arrives"
+    ]
+  },
+  {
+    "n": 21,
+    "name": "resolution_does_not_beat_its_candidates",
+    "describes": "a resolution's timestamp does not fold in the candidates, so it may sort before them",
+    "status": "yes",
+    "caught_by": [
+      "test_a_resolution_outranks_a_candidate_from_a_fast_clock"
+    ],
+    "expected": [
+      "test_a_resolution_outranks_a_candidate_from_a_fast_clock"
+    ],
+    "expected_hit": [
+      "test_a_resolution_outranks_a_candidate_from_a_fast_clock"
+    ]
+  },
+  {
+    "n": 22,
+    "name": "deps_on_accumulating_fields",
+    "describes": "every field cites deps, so append payloads grow quadratically",
+    "status": "yes",
+    "caught_by": [
+      "test_deps_are_not_cited_on_accumulating_fields",
+      "test_the_pwa_declares_the_same_deps_policies"
+    ],
+    "expected": [
+      "test_deps_are_not_cited_on_accumulating_fields"
+    ],
+    "expected_hit": [
+      "test_deps_are_not_cited_on_accumulating_fields"
+    ]
+  }
+]

@@ -1,0 +1,86 @@
+{
+  "schedules": 200,
+  "devices": 3,
+  "steps_per_schedule": 40,
+  "ops_created": 5942,
+  "ops_stored": 5942,
+  "ops_unsynced_at_end": 0,
+  "conflicts_surfaced": 200,
+  "schedules_not_converged": [],
+  "totals": {
+    "oplog": {
+      "content_lost": 0,
+      "causal_violations": 0,
+      "disagreements_swallowed": 0
+    },
+    "record_lww": {
+      "content_lost": 1255,
+      "causal_violations": 125,
+      "disagreements_swallowed": 436
+    },
+    "field_wallclock": {
+      "content_lost": 1340,
+      "causal_violations": 86,
+      "disagreements_swallowed": 308
+    },
+    "field_hlc_lww_everywhere": {
+      "content_lost": 1338,
+      "causal_violations": 0,
+      "disagreements_swallowed": 279
+    }
+  },
+  "per_field_loss": {
+    "oplog": {},
+    "record_lww": {
+      "photo_ids": 445,
+      "defect_tags": 387,
+      "notes": 423
+    },
+    "field_wallclock": {
+      "photo_ids": 483,
+      "defect_tags": 411,
+      "notes": 446
+    },
+    "field_hlc_lww_everywhere": {
+      "photo_ids": 483,
+      "defect_tags": 409,
+      "notes": 446
+    }
+  },
+  "schedules_with_failure": {
+    "oplog": 0,
+    "record_lww": 200,
+    "field_wallclock": 200,
+    "field_hlc_lww_everywhere": 200
+  },
+  "examples": {
+    "record_lww": {
+      "seed": 2,
+      "field": "inspector",
+      "policy": "lww",
+      "reverted_to": "m.okafor",
+      "correction": "j.reyes",
+      "corrected_by": "dev-2"
+    },
+    "field_wallclock": {
+      "seed": 4,
+      "field": "gps",
+      "policy": "best_accuracy",
+      "reverted_to": {
+        "accuracy_m": 57.3,
+        "lat": 37.840463,
+        "lon": -122.992789
+      },
+      "correction": {
+        "accuracy_m": 37.8,
+        "lat": 37.195125,
+        "lon": -122.576269
+      },
+      "corrected_by": "dev-1"
+    }
+  },
+  "expectations_held": {
+    "ok": true,
+    "problems": []
+  }
+}
